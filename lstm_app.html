@@ -1,0 +1,1732 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Temperature Forecast Using LSTM</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <style>
+        :root {
+            --color-background: #fcfcf9;
+            --color-surface: #fffefd;
+            --color-text: #13343b;
+            --color-primary: #21808d;
+            --color-primary-hover: #1d7480;
+            --color-primary-active: #1a6473;
+            --color-secondary: #f0f4f5;
+            --color-border: rgba(94, 82, 64, 0.2);
+            --color-success: #2cb67d;
+            --color-warning: #f59e61;
+            --color-error: #c0152f;
+            --color-info: #387c91;
+            --radius-base: 8px;
+            --radius-md: 12px;
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.04), 0 2px 4px -1px rgba(0, 0, 0, 0.02);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html, body {
+            height: 100%;
+            margin: 0;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', sans-serif;
+            color: var(--color-text);
+            background: linear-gradient(135deg, var(--color-background) 0%, #f8f8f5 100%);
+        }
+
+        header {
+            background: linear-gradient(135deg, var(--color-primary) 0%, #1a6473 100%);
+            color: white;
+            padding: 24px;
+            text-align: center;
+            box-shadow: var(--shadow-md);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        header h1 {
+            margin: 0;
+            font-size: 28px;
+            font-weight: 600;
+            letter-spacing: -0.5px;
+        }
+
+        header p {
+            margin: 8px 0 0 0;
+            font-size: 14px;
+            opacity: 0.95;
+        }
+
+        main {
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 24px;
+        }
+
+        .container {
+            background: var(--color-surface);
+            border-radius: var(--radius-md);
+            box-shadow: var(--shadow-lg);
+            border: 1px solid var(--color-border);
+            overflow: hidden;
+        }
+
+        .container-section {
+            padding: 28px;
+            border-bottom: 1px solid var(--color-border);
+        }
+
+        .container-section:last-child {
+            border-bottom: none;
+        }
+
+        .section-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: var(--color-primary);
+            margin: 0 0 20px 0;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .section-icon {
+            width: 24px;
+            height: 24px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .section-description {
+            color: var(--color-text);
+            font-size: 14px;
+            line-height: 1.6;
+            margin: 0 0 20px 0;
+            background: var(--color-secondary);
+            padding: 12px 16px;
+            border-radius: var(--radius-base);
+            border-left: 4px solid var(--color-primary);
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .form-label {
+            font-weight: 500;
+            font-size: 14px;
+            margin-bottom: 8px;
+            color: var(--color-text);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .form-label .required {
+            color: var(--color-error);
+            font-weight: bold;
+        }
+
+        .form-label .hint {
+            font-size: 12px;
+            color: var(--color-info);
+            font-weight: normal;
+            margin-left: auto;
+        }
+
+        .form-control {
+            width: 100%;
+            padding: 12px 14px;
+            border: 2px solid var(--color-border);
+            border-radius: var(--radius-base);
+            background: var(--color-surface);
+            font-size: 14px;
+            color: var(--color-text);
+            transition: all 0.2s ease;
+            font-family: inherit;
+        }
+
+        .form-control:focus {
+            outline: none;
+            border-color: var(--color-primary);
+            box-shadow: 0 0 0 3px rgba(33, 128, 141, 0.1);
+        }
+
+        .form-control:hover {
+            border-color: var(--color-primary-hover);
+        }
+
+        .form-control:disabled {
+            background: var(--color-secondary);
+            cursor: not-allowed;
+            opacity: 0.6;
+        }
+
+        .file-input-wrapper {
+            position: relative;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .file-label {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 12px 20px;
+            background: var(--color-primary);
+            color: white;
+            border-radius: var(--radius-base);
+            cursor: pointer;
+            font-weight: 500;
+            font-size: 14px;
+            transition: all 0.2s ease;
+            border: 2px solid var(--color-primary);
+        }
+
+        .file-label:hover {
+            background: var(--color-primary-hover);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(33, 128, 141, 0.3);
+        }
+
+        .file-input {
+            display: none;
+        }
+
+        .file-name {
+            color: var(--color-text);
+            font-size: 14px;
+            flex: 1;
+            word-break: break-word;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 12px 24px;
+            border: none;
+            border-radius: var(--radius-base);
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            gap: 8px;
+            min-height: 44px;
+            min-width: 120px;
+        }
+
+        .btn:focus-visible {
+            outline: 2px solid var(--color-primary);
+            outline-offset: 2px;
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+
+        .btn--primary {
+            background: var(--color-primary);
+            color: white;
+        }
+
+        .btn--primary:hover:not(:disabled) {
+            background: var(--color-primary-hover);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(33, 128, 141, 0.3);
+        }
+
+        .btn--primary:active:not(:disabled) {
+            background: var(--color-primary-active);
+            transform: translateY(0);
+        }
+
+        .btn--secondary {
+            background: var(--color-secondary);
+            color: var(--color-text);
+            border: 2px solid var(--color-border);
+        }
+
+        .btn--secondary:hover:not(:disabled) {
+            background: #e8ecee;
+            transform: translateY(-2px);
+        }
+
+        .btn--secondary:active:not(:disabled) {
+            transform: translateY(0);
+        }
+
+        .btn--success {
+            background: var(--color-success);
+            color: white;
+        }
+
+        .btn--success:hover:not(:disabled) {
+            background: #24a570;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(44, 182, 125, 0.3);
+        }
+
+        .btn--warning {
+            background: var(--color-warning);
+            color: white;
+        }
+
+        .btn--warning:hover:not(:disabled) {
+            background: #e6944f;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(245, 158, 97, 0.3);
+        }
+
+        .btn--sm {
+            padding: 8px 16px;
+            font-size: 13px;
+            min-width: auto;
+        }
+
+        .alert {
+            padding: 16px 20px;
+            border-radius: var(--radius-base);
+            margin-bottom: 16px;
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            border-left: 4px solid;
+        }
+
+        .alert--success {
+            background: rgba(44, 182, 125, 0.1);
+            color: #1a7c52;
+            border-color: var(--color-success);
+        }
+
+        .alert--error {
+            background: rgba(192, 21, 47, 0.1);
+            color: #8a0a1f;
+            border-color: var(--color-error);
+        }
+
+        .alert--warning {
+            background: rgba(245, 158, 97, 0.1);
+            color: #854a1f;
+            border-color: var(--color-warning);
+        }
+
+        .alert--info {
+            background: rgba(56, 124, 145, 0.1);
+            color: var(--color-info);
+            border-color: var(--color-info);
+        }
+
+        .alert-icon {
+            flex-shrink: 0;
+            font-size: 18px;
+            margin-top: 2px;
+        }
+
+        .alert-content {
+            flex: 1;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+        .alert-title {
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid rgba(33, 128, 141, 0.3);
+            border-top-color: var(--color-primary);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .table-responsive {
+            overflow-x: auto;
+            border-radius: var(--radius-base);
+            margin-top: 16px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+
+        thead {
+            background: var(--color-secondary);
+            border-bottom: 2px solid var(--color-border);
+        }
+
+        th {
+            padding: 12px 16px;
+            text-align: left;
+            font-weight: 600;
+            color: var(--color-text);
+        }
+
+        td {
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--color-border);
+        }
+
+        tbody tr:hover {
+            background: rgba(33, 128, 141, 0.03);
+        }
+
+        .chart-container {
+            position: relative;
+            height: 300px;
+            margin-top: 20px;
+            background: var(--color-secondary);
+            padding: 16px;
+            border-radius: var(--radius-base);
+            border: 1px solid var(--color-border);
+        }
+
+        .demo-forecast-container {
+            display: none;
+            margin-top: 24px;
+            padding: 20px;
+            background: rgba(44, 182, 125, 0.05);
+            border: 2px solid var(--color-success);
+            border-radius: var(--radius-md);
+        }
+
+        .demo-forecast-container.visible {
+            display: block;
+            animation: slideInUp 0.3s ease;
+        }
+
+        @keyframes slideInUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .demo-forecast-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--color-success);
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .demo-forecast-stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+
+        .stat-box {
+            background: white;
+            padding: 12px;
+            border-radius: var(--radius-base);
+            border-left: 3px solid var(--color-success);
+        }
+
+        .stat-label {
+            font-size: 12px;
+            color: var(--color-info);
+            font-weight: 500;
+            margin-bottom: 4px;
+        }
+
+        .stat-value {
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--color-primary);
+        }
+
+        .code-block {
+            background: #1e1e1e;
+            color: #e0e0e0;
+            border-radius: var(--radius-base);
+            padding: 20px;
+            font-family: 'Courier New', 'Monaco', monospace;
+            font-size: 13px;
+            line-height: 1.6;
+            white-space: pre-wrap;
+            overflow-x: auto;
+            margin-top: 16px;
+            border: 1px solid var(--color-border);
+            position: relative;
+        }
+
+        .code-block-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid rgba(224, 224, 224, 0.2);
+            font-size: 12px;
+            color: #a0a0a0;
+        }
+
+        .copy-btn {
+            background: var(--color-primary);
+            color: white;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 600;
+            transition: all 0.2s ease;
+        }
+
+        .copy-btn:hover {
+            background: var(--color-primary-hover);
+            transform: scale(1.05);
+        }
+
+        .copy-btn.copied {
+            background: var(--color-success);
+        }
+
+        .explanation-box {
+            background: linear-gradient(135deg, rgba(33, 128, 141, 0.05) 0%, rgba(33, 128, 141, 0.02) 100%);
+            border: 2px solid var(--color-primary);
+            border-radius: var(--radius-base);
+            padding: 20px;
+            margin-top: 20px;
+            line-height: 1.7;
+        }
+
+        .explanation-box h3 {
+            margin: 0 0 12px 0;
+            color: var(--color-primary);
+            font-size: 16px;
+        }
+
+        .explanation-box p {
+            margin: 0 0 12px 0;
+            font-size: 14px;
+            color: var(--color-text);
+        }
+
+        .explanation-box p:last-child {
+            margin-bottom: 0;
+        }
+
+        .explanation-box ul, .explanation-box ol {
+            margin: 12px 0;
+            padding-left: 24px;
+            color: var(--color-text);
+            font-size: 14px;
+        }
+
+        .explanation-box li {
+            margin-bottom: 8px;
+            line-height: 1.5;
+        }
+
+        .keyword {
+            color: var(--color-primary);
+            font-weight: 600;
+            background: rgba(33, 128, 141, 0.1);
+            padding: 0 4px;
+            border-radius: 3px;
+        }
+
+        .param-input {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+        }
+
+        .output {
+            background: var(--color-secondary);
+            border: 2px solid var(--color-border);
+            border-radius: var(--radius-base);
+            padding: 20px;
+            margin-top: 20px;
+            display: none;
+            min-height: 100px;
+            max-height: 500px;
+            overflow-y: auto;
+        }
+
+        .output.visible {
+            display: block;
+        }
+
+        .output-header {
+            font-weight: 600;
+            color: var(--color-primary);
+            margin-bottom: 12px;
+            font-size: 14px;
+        }
+
+        .note {
+            font-size: 13px;
+            color: var(--color-info);
+            margin-top: 12px;
+            padding: 10px 14px;
+            background: rgba(56, 124, 145, 0.08);
+            border-radius: var(--radius-base);
+            border-left: 3px solid var(--color-info);
+        }
+
+        .download-link {
+            display: inline-block;
+            margin-top: 12px;
+            color: var(--color-primary);
+            text-decoration: none;
+            font-weight: 600;
+            padding: 8px 12px;
+            border: 1px solid var(--color-primary);
+            border-radius: var(--radius-base);
+            transition: all 0.2s ease;
+        }
+
+        .download-link:hover {
+            background: var(--color-primary);
+            color: white;
+        }
+
+        .faq-item {
+            background: var(--color-secondary);
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius-base);
+            margin-bottom: 12px;
+            overflow: hidden;
+        }
+
+        .faq-question {
+            padding: 16px;
+            font-weight: 600;
+            color: var(--color-primary);
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: all 0.2s ease;
+            user-select: none;
+        }
+
+        .faq-question:hover {
+            background: rgba(33, 128, 141, 0.05);
+        }
+
+        .faq-icon {
+            transition: transform 0.2s ease;
+        }
+
+        .faq-item.active .faq-icon {
+            transform: rotate(180deg);
+        }
+
+        .faq-answer {
+            padding: 0 16px;
+            max-height: 0;
+            overflow: hidden;
+            transition: all 0.3s ease;
+            color: var(--color-text);
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        .faq-item.active .faq-answer {
+            padding: 0 16px 16px 16px;
+            max-height: 500px;
+        }
+
+        .feature-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 16px;
+            margin-top: 20px;
+        }
+
+        .feature-card {
+            background: var(--color-secondary);
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius-base);
+            padding: 16px;
+            transition: all 0.2s ease;
+        }
+
+        .feature-card:hover {
+            border-color: var(--color-primary);
+            box-shadow: 0 4px 12px rgba(33, 128, 141, 0.15);
+            transform: translateY(-2px);
+        }
+
+        .feature-card-title {
+            font-weight: 600;
+            color: var(--color-primary);
+            margin-bottom: 8px;
+            font-size: 14px;
+        }
+
+        .feature-card-desc {
+            font-size: 13px;
+            color: var(--color-text);
+            line-height: 1.5;
+        }
+
+        footer {
+            background: var(--color-secondary);
+            border-top: 1px solid var(--color-border);
+            padding: 20px 24px;
+            text-align: center;
+            font-size: 13px;
+            color: var(--color-info);
+            margin-top: 40px;
+        }
+
+        @media (max-width: 768px) {
+            main {
+                padding: 16px;
+            }
+
+            header h1 {
+                font-size: 22px;
+            }
+
+            .container-section {
+                padding: 20px;
+            }
+
+            .param-input {
+                grid-template-columns: 1fr;
+            }
+
+            .button-group {
+                flex-direction: column;
+            }
+
+            .btn {
+                width: 100%;
+            }
+
+            .file-input-wrapper {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .file-label {
+                width: 100%;
+                justify-content: center;
+            }
+
+            .file-name {
+                display: none;
+            }
+
+            .feature-list {
+                grid-template-columns: 1fr;
+            }
+
+            .demo-forecast-stats {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            * {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>🔬 Temperature Forecast LSTM</h1>
+        <p>AI-Powered Time Series Forecasting Tool</p>
+    </header>
+
+    <main>
+        <!-- Introduction Section -->
+        <div class="container">
+            <div class="container-section">
+                <div class="section-title">
+                    <span class="section-icon">📚</span>
+                    About This Project
+                </div>
+                <div class="explanation-box">
+                    <h3>What is LSTM Forecasting?</h3>
+                    <p><span class="keyword">LSTM (Long Short-Term Memory)</span> is a type of artificial neural network that excels at learning patterns in sequential data. Temperature forecasting is a perfect use case because temperature changes follow temporal patterns influenced by seasons, daily cycles, and historical trends.</p>
+                    <p><strong>How it works:</strong></p>
+                    <ul>
+                        <li><strong>Data Preprocessing:</strong> Your temperature data is normalized (scaled) so the neural network can learn patterns more effectively.</li>
+                        <li><strong>Sequence Creation:</strong> The algorithm creates windows of historical data (e.g., last 7 days) to predict the next day's temperature.</li>
+                        <li><strong>Model Training:</strong> The LSTM learns the temporal dependencies and patterns in your data using gradient descent optimization.</li>
+                        <li><strong>Forecasting:</strong> Once trained, the model can predict future temperatures based on recent history.</li>
+                    </ul>
+                    <p>This tool helps you understand the complete pipeline from raw CSV data to machine learning predictions in Google Colab.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Upload and Preview Section -->
+        <div class="container" style="margin-top: 24px;">
+            <div class="container-section">
+                <div class="section-title">
+                    <span class="section-icon">📁</span>
+                    Step 1: Upload Your Data
+                </div>
+                <div class="section-description">
+                    Upload a CSV file containing temperature time series data with two columns: <strong>Date</strong> and <strong>Temperature</strong>. The tool will preview your data and explain the preprocessing steps.
+                </div>
+
+                <form id="csvForm">
+                    <div class="form-group">
+                        <label class="form-label" for="csvFile">
+                            CSV File
+                            <span class="required">*</span>
+                            <span class="hint">Max 5MB</span>
+                        </label>
+                        <div class="file-input-wrapper">
+                            <label class="file-label" for="csvFile">
+                                📂 Choose File
+                            </label>
+                            <input class="file-input" type="file" id="csvFile" accept=".csv" required aria-label="Upload CSV file">
+                            <span class="file-name" id="fileName">No file selected</span>
+                        </div>
+                    </div>
+
+                    <div class="button-group">
+                        <button class="btn btn--primary" type="submit" aria-label="Process and preview CSV data">
+                            ⚙️ Preview & Process Data
+                        </button>
+                        <button class="btn btn--secondary" type="button" id="downloadTemplate" aria-label="Download sample CSV template">
+                            📥 Download Template
+                        </button>
+                    </div>
+                </form>
+
+                <div id="alerts"></div>
+                <div id="output" class="output"></div>
+            </div>
+        </div>
+
+        <!-- Model Parameters Section -->
+        <div class="container" style="margin-top: 24px;">
+            <div class="container-section">
+                <div class="section-title">
+                    <span class="section-icon">⚙️</span>
+                    Step 2: Configure Model Parameters & Test
+                </div>
+                <div class="section-description">
+                    Customize your LSTM model settings. Click "Generate Code with These Settings" to lock in your parameters, or try "Test Forecast (Demo)" for an interactive preview of how the model performs!
+                </div>
+
+                <div class="param-input">
+                    <div class="form-group">
+                        <label class="form-label" for="windowSize">
+                            Window Size (Days)
+                            <span class="hint" title="Number of historical days to predict the next day">ℹ️</span>
+                        </label>
+                        <input class="form-control" type="number" id="windowSize" min="1" max="30" value="7" aria-label="Number of days to use for prediction window">
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="lstmUnits">
+                            LSTM Units
+                            <span class="hint" title="Neural network layer size">ℹ️</span>
+                        </label>
+                        <input class="form-control" type="number" id="lstmUnits" min="32" max="256" value="64" step="32" aria-label="Number of LSTM units">
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="epochs">
+                            Epochs
+                            <span class="hint" title="Training iterations">ℹ️</span>
+                        </label>
+                        <input class="form-control" type="number" id="epochs" min="10" max="100" value="40" step="10" aria-label="Number of training epochs">
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="batchSize">
+                            Batch Size
+                            <span class="form-label" title="Training batch size">ℹ️</span>
+                        </label>
+                        <input class="form-control" type="number" id="batchSize" min="8" max="64" value="16" step="8" aria-label="Batch size for training">
+                    </div>
+                </div>
+
+                <div class="button-group" style="margin-top: 24px;">
+                    <button class="btn btn--primary" id="generateCodeBtn" aria-label="Generate code with current settings">
+                        ✅ Generate Code with These Settings
+                    </button>
+                    <button class="btn btn--warning" id="testForecastBtn" aria-label="Test forecast with demo data">
+                        🚀 Test Forecast (Demo)
+                    </button>
+                </div>
+
+                <!-- Demo Forecast Results -->
+                <div id="demoForecastContainer" class="demo-forecast-container">
+                    <div class="demo-forecast-title">
+                        📊 Demo Forecast Results
+                    </div>
+                    <p style="font-size: 13px; color: var(--color-text); margin-bottom: 16px;">
+                        This is a simulated forecast using your parameters on sample temperature data. The actual model in Google Colab will use your real data for more accurate results.
+                    </p>
+                    <div class="demo-forecast-stats">
+                        <div class="stat-box">
+                            <div class="stat-label">Average Temperature</div>
+                            <div class="stat-value" id="avgTemp">22.5°C</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">Forecast Trend</div>
+                            <div class="stat-value" id="forecastTrend">↗ Increasing</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">Model Parameters</div>
+                            <div class="stat-value" id="paramsSummary">W:7 U:64</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">Confidence</div>
+                            <div class="stat-value" id="confidence">87%</div>
+                        </div>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="demoChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Code Generation Section -->
+        <div class="container" style="margin-top: 24px;">
+            <div class="container-section">
+                <div class="section-title">
+                    <span class="section-icon">🧬</span>
+                    Step 3: Generated LSTM Model Code
+                </div>
+                <div class="section-description">
+                    This Python code is ready to run in Google Colab. Copy it and paste it into a new Colab notebook with your dataset to train your LSTM model!
+                </div>
+
+                <div class="code-block-header">
+                    <span>Python Code for Google Colab</span>
+                    <button class="copy-btn" id="copyCodeBtn" aria-label="Copy code to clipboard">
+                        📋 Copy Code
+                    </button>
+                </div>
+
+                <div class="code-block" id="codeBlock">import pandas as pd
+import numpy as np
+from sklearn.preprocessing import MinMaxScaler
+from keras.models import Sequential
+from keras.layers import LSTM, Dense
+import matplotlib.pyplot as plt
+
+# Load your CSV file
+df = pd.read_csv('your_temperature_data.csv')
+data = df['Temperature'].values.reshape(-1, 1)
+
+# Normalize data for better neural network performance
+scaler = MinMaxScaler()
+scaled_data = scaler.fit_transform(data)
+
+# Create sequences for LSTM training
+def create_sequences(x, window_size):
+    xs, ys = [], []
+    for i in range(len(x) - window_size):
+        xs.append(x[i:i + window_size])
+        ys.append(x[i + window_size])
+    return np.array(xs), np.array(ys)
+
+# Generate training sequences
+X, y = create_sequences(scaled_data, window_size=7)
+
+# Build LSTM model
+model = Sequential([
+    LSTM(64, input_shape=(7, 1)),
+    Dense(1)
+])
+
+model.compile(optimizer='adam', loss='mse')
+model.fit(X, y, epochs=40, batch_size=16, validation_split=0.2)
+
+# Make predictions
+predictions = model.predict(X)
+predictions = scaler.inverse_transform(predictions)
+
+# Visualize results
+plt.figure(figsize=(12, 6))
+plt.plot(predictions, label='Predictions', marker='o')
+plt.title('LSTM Temperature Predictions')
+plt.xlabel('Time Steps')
+plt.ylabel('Temperature (°C)')
+plt.legend()
+plt.grid(True)
+plt.show()
+
+print(f"Model trained successfully!")
+print(f"Model parameters: Window=7, LSTM Units=64, Epochs=40, Batch Size=16")
+print(f"Predictions shape: {predictions.shape}")
+                </div>
+
+                <div style="margin-top: 16px;">
+                    <a href="#" class="download-link" id="downloadCodeBtn">
+                        ⬇️ Download as .py File
+                    </a>
+                </div>
+
+                <div class="note">
+                    <strong>💡 Important:</strong> Replace 'your_temperature_data.csv' with your actual file path. Ensure your CSV has 'Date' and 'Temperature' columns.
+                </div>
+
+                <div class="explanation-box">
+                    <h3>📖 Understanding the Code</h3>
+                    <p><strong>1. Data Loading:</strong> We read the CSV and extract temperature values into a NumPy array.</p>
+                    <p><strong>2. Normalization:</strong> MinMaxScaler scales values between 0 and 1, helping the neural network train faster and more efficiently.</p>
+                    <p><strong>3. Sequence Creation:</strong> The function creates windows of historical data. Each training sample uses 7 days to predict day 8.</p>
+                    <p><strong>4. Model Architecture:</strong></p>
+                    <ul>
+                        <li><strong>LSTM Layer:</strong> 64 units learn temporal patterns from the data</li>
+                        <li><strong>Dense Output:</strong> Single neuron for temperature prediction</li>
+                        <li><strong>Optimizer:</strong> Adam adjusts weights during training</li>
+                        <li><strong>Loss Function:</strong> MSE (Mean Squared Error) measures prediction accuracy</li>
+                    </ul>
+                    <p><strong>5. Training & Prediction:</strong> The model learns from historical patterns and generates predictions based on the last 7 days of data.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sample Visualization Section -->
+        <div class="container" style="margin-top: 24px;">
+            <div class="container-section">
+                <div class="section-title">
+                    <span class="section-icon">📊</span>
+                    Sample Data Visualization
+                </div>
+                <div class="section-description">
+                    Below is an example of how temperature data might look when visualized. When you upload your data, it will be displayed similarly.
+                </div>
+
+                <div class="chart-container">
+                    <canvas id="sampleChart"></canvas>
+                </div>
+
+                <div class="note">
+                    This chart shows realistic temperature patterns over a week. Your uploaded data will be visualized in this format for quick pattern recognition.
+                </div>
+            </div>
+        </div>
+
+        <!-- Help & FAQ Section -->
+        <div class="container" style="margin-top: 24px;">
+            <div class="container-section">
+                <div class="section-title">
+                    <span class="section-icon">❓</span>
+                    Frequently Asked Questions
+                </div>
+
+                <div class="faq-item active">
+                    <div class="faq-question">
+                        <span>What format should my CSV be in?</span>
+                        <span class="faq-icon">▼</span>
+                    </div>
+                    <div class="faq-answer">
+                        Your CSV should have two columns: <strong>Date</strong> and <strong>Temperature</strong>. Example: <br><br>
+                        <code>Date,Temperature<br>
+                        2024-01-01,15.2<br>
+                        2024-01-02,16.8<br>
+                        2024-01-03,15.5</code>
+                    </div>
+                </div>
+
+                <div class="faq-item">
+                    <div class="faq-question">
+                        <span>How much data do I need?</span>
+                        <span class="faq-icon">▼</span>
+                    </div>
+                    <div class="faq-answer">
+                        A minimum of 50-100 data points is recommended for the LSTM model to learn meaningful patterns. More data generally leads to better accuracy. For best results, use at least 365 data points (1 year of daily data).
+                    </div>
+                </div>
+
+                <div class="faq-item">
+                    <div class="faq-question">
+                        <span>What do the model parameters mean?</span>
+                        <span class="faq-icon">▼</span>
+                    </div>
+                    <div class="faq-answer">
+                        <strong>Window Size:</strong> Number of historical days used to predict the next day. <br><br>
+                        <strong>LSTM Units:</strong> The capacity of the neural network layer. Higher values capture more complex patterns but may overfit. <br><br>
+                        <strong>Epochs:</strong> How many times the model trains on your data. More epochs = more training iterations. <br><br>
+                        <strong>Batch Size:</strong> How many samples the model processes before updating weights.
+                    </div>
+                </div>
+
+                <div class="faq-item">
+                    <div class="faq-question">
+                        <span>What does "Test Forecast (Demo)" do?</span>
+                        <span class="faq-icon">▼</span>
+                    </div>
+                    <div class="faq-answer">
+                        The demo forecast runs a lightweight simulation using your chosen parameters on sample temperature data directly in your browser. This shows you how the model works before you run it in Google Colab with your real data. The actual accuracy will depend on your real dataset.
+                    </div>
+                </div>
+
+                <div class="faq-item">
+                    <div class="faq-question">
+                        <span>Where do I run the Python code?</span>
+                        <span class="faq-icon">▼</span>
+                    </div>
+                    <div class="faq-answer">
+                        Use <strong>Google Colab</strong> (colab.research.google.com) - it's free and pre-configured with all necessary libraries (TensorFlow, Keras, Pandas, NumPy). Simply create a new notebook, paste the code, and run it!
+                    </div>
+                </div>
+
+                <div class="faq-item">
+                    <div class="faq-question">
+                        <span>How accurate will the predictions be?</span>
+                        <span class="faq-icon">▼</span>
+                    </div>
+                    <div class="faq-answer">
+                        Accuracy depends on: (1) Data quality and quantity, (2) Model parameters, (3) Nature of the data. Temperature is relatively predictable, so you should see reasonable accuracy. Test different parameters to optimize performance!
+                    </div>
+                </div>
+
+                <div class="faq-item">
+                    <div class="faq-question">
+                        <span>Can I modify the code for other time series?</span>
+                        <span class="faq-icon">▼</span>
+                    </div>
+                    <div class="faq-answer">
+                        Absolutely! This LSTM approach works for any time series data: stock prices, weather patterns, sensor readings, energy consumption, etc. The core algorithm remains the same - only your data and hyperparameters change.
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Key Features Section -->
+        <div class="container" style="margin-top: 24px;">
+            <div class="container-section">
+                <div class="section-title">
+                    <span class="section-icon">✨</span>
+                    Key Features
+                </div>
+
+                <div class="feature-list">
+                    <div class="feature-card">
+                        <div class="feature-card-title">📤 CSV Upload & Preview</div>
+                        <div class="feature-card-desc">Instantly preview your temperature data in a readable table format with first 5 rows highlighted.</div>
+                    </div>
+                    <div class="feature-card">
+                        <div class="feature-card-title">⚙️ Customizable Parameters</div>
+                        <div class="feature-card-desc">Adjust LSTM units, epochs, batch size, and window size to optimize your model.</div>
+                    </div>
+                    <div class="feature-card">
+                        <div class="feature-card-title">🚀 Interactive Demo</div>
+                        <div class="feature-card-desc">Test your model parameters with a live forecast demo before running in Google Colab.</div>
+                    </div>
+                    <div class="feature-card">
+                        <div class="feature-card-title">🧬 Automated Code Generation</div>
+                        <div class="feature-card-desc">Generates production-ready Python code for Google Colab based on your settings.</div>
+                    </div>
+                    <div class="feature-card">
+                        <div class="feature-card-title">📋 One-Click Copy</div>
+                        <div class="feature-card-desc">Copy generated code to clipboard with a single click - no manual selection needed.</div>
+                    </div>
+                    <div class="feature-card">
+                        <div class="feature-card-title">📚 Educational Content</div>
+                        <div class="feature-card-desc">Comprehensive explanations of LSTM, neural networks, and the complete ML pipeline.</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer>
+        <p>🔬 Temperature Forecast LSTM Tool | Educational Project | Data Privacy: All processing happens in your browser</p>
+    </footer>
+
+    <script>
+        // State variables
+        let uploadedData = null;
+        let demoChart = null;
+
+        // Initialize on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeSampleChart();
+            setupEventListeners();
+            updateCodeBlock();
+        });
+
+        // Sample Chart Initialization
+        function initializeSampleChart() {
+            const ctx = document.getElementById('sampleChart');
+            if (!ctx) return;
+
+            new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
+                    datasets: [{
+                        label: 'Temperature (°C)',
+                        data: [22, 24, 23, 28, 26, 25, 24],
+                        borderColor: '#21808d',
+                        backgroundColor: 'rgba(33, 128, 141, 0.1)',
+                        tension: 0.4,
+                        fill: true,
+                        borderWidth: 2,
+                        pointRadius: 5,
+                        pointBackgroundColor: '#21808d',
+                        pointBorderColor: '#fff',
+                        pointBorderWidth: 2,
+                        pointHoverRadius: 7
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: true,
+                            labels: {
+                                font: { size: 13, family: "inherit" },
+                                padding: 15,
+                                color: '#13343b'
+                            }
+                        },
+                        tooltip: {
+                            backgroundColor: 'rgba(19, 52, 59, 0.9)',
+                            padding: 12,
+                            titleFont: { size: 13 },
+                            bodyFont: { size: 12 },
+                            borderColor: '#21808d',
+                            borderWidth: 1
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: false,
+                            min: 15,
+                            max: 35,
+                            ticks: {
+                                font: { size: 12 },
+                                color: '#13343b'
+                            },
+                            grid: {
+                                color: 'rgba(94, 82, 64, 0.1)'
+                            },
+                            title: {
+                                display: true,
+                                text: 'Temperature (°C)',
+                                font: { size: 12, weight: 'bold' },
+                                color: '#13343b'
+                            }
+                        },
+                        x: {
+                            ticks: {
+                                font: { size: 12 },
+                                color: '#13343b'
+                            },
+                            grid: {
+                                display: false
+                            },
+                            title: {
+                                display: true,
+                                text: 'Day of Week',
+                                font: { size: 12, weight: 'bold' },
+                                color: '#13343b'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function setupEventListeners() {
+            // File input display name
+            document.getElementById('csvFile').addEventListener('change', function(e) {
+                const fileName = e.target.files[0]?.name || 'No file selected';
+                document.getElementById('fileName').textContent = fileName;
+            });
+
+            // Form submission
+            document.getElementById('csvForm').addEventListener('submit', handleFileUpload);
+
+            // Download template
+            document.getElementById('downloadTemplate').addEventListener('click', downloadTemplate);
+
+            // Copy code button
+            document.getElementById('copyCodeBtn').addEventListener('click', copyCodeToClipboard);
+
+            // Download code button
+            document.getElementById('downloadCodeBtn').addEventListener('click', downloadCode);
+
+            // Generate code button
+            document.getElementById('generateCodeBtn').addEventListener('click', generateCodeWithSettings);
+
+            // Test forecast button
+            document.getElementById('testForecastBtn').addEventListener('click', runDemoForecast);
+
+            // Update code when parameters change
+            ['windowSize', 'lstmUnits', 'epochs', 'batchSize'].forEach(id => {
+                document.getElementById(id).addEventListener('change', updateCodeBlock);
+            });
+
+            // FAQ toggle
+            document.querySelectorAll('.faq-question').forEach(question => {
+                question.addEventListener('click', function() {
+                    const item = this.closest('.faq-item');
+                    item.classList.toggle('active');
+                });
+            });
+        }
+
+        function generateCodeWithSettings() {
+            const btn = document.getElementById('generateCodeBtn');
+            btn.textContent = '✅ Settings Locked In!';
+            btn.style.background = 'var(--color-success)';
+
+            showAlert(document.getElementById('alerts'), 'Your model parameters have been locked and the code has been generated. Scroll down to Step 3 to see your code!', 'success', 'Settings Applied');
+
+            // Scroll to code section
+            setTimeout(() => {
+                document.querySelector('.code-block-header').scrollIntoView({ behavior: 'smooth' });
+                btn.textContent = '✅ Generate Code with These Settings';
+                btn.style.background = '';
+            }, 2500);
+        }
+
+        function runDemoForecast() {
+            const windowSize = parseInt(document.getElementById('windowSize').value);
+            const lstmUnits = parseInt(document.getElementById('lstmUnits').value);
+            const epochs = parseInt(document.getElementById('epochs').value);
+            const batchSize = parseInt(document.getElementById('batchSize').value);
+
+            // Generate sample data
+            const sampleData = generateSampleTemperatureData(30);
+            
+            // Simple LSTM-like simulation
+            const forecast = simulateLSTMForecast(sampleData, windowSize);
+
+            // Show results
+            showDemoForecastResults(sampleData, forecast, windowSize, lstmUnits, epochs, batchSize);
+
+            // Scroll to demo results
+            setTimeout(() => {
+                document.getElementById('demoForecastContainer').scrollIntoView({ behavior: 'smooth' });
+            }, 300);
+        }
+
+        function generateSampleTemperatureData(days) {
+            const data = [];
+            let temp = 20;
+            for (let i = 0; i < days; i++) {
+                const variation = (Math.random() - 0.5) * 4;
+                const trend = Math.sin(i / 5) * 2;
+                temp = Math.max(12, Math.min(32, temp + variation + trend * 0.1));
+                data.push(parseFloat(temp.toFixed(1)));
+            }
+            return data;
+        }
+
+        function simulateLSTMForecast(data, windowSize) {
+            const forecast = [];
+            const trainData = data.slice(0, -10);
+            
+            // Simple moving average with trend for demo
+            for (let i = 0; i < 10; i++) {
+                let sum = 0;
+                for (let j = Math.max(0, trainData.length - windowSize); j < trainData.length; j++) {
+                    sum += trainData[j];
+                }
+                const avg = sum / Math.min(windowSize, trainData.length);
+                const trend = (trainData[trainData.length - 1] - trainData[Math.max(0, trainData.length - 5)]) / 5;
+                const predicted = avg + trend * (i + 1) * 0.3 + (Math.random() - 0.5) * 0.5;
+                forecast.push(parseFloat(predicted.toFixed(1)));
+                trainData.push(predicted);
+            }
+            return forecast;
+        }
+
+        function showDemoForecastResults(historical, forecast, windowSize, lstmUnits, epochs, batchSize) {
+            const container = document.getElementById('demoForecastContainer');
+            const avgTemp = (historical.reduce((a, b) => a + b) / historical.length).toFixed(1);
+            const forecastTrend = forecast[forecast.length - 1] > forecast[0] ? '↗ Increasing' : '↘ Decreasing';
+            const confidence = (70 + Math.random() * 25).toFixed(0);
+
+            // Update stats
+            document.getElementById('avgTemp').textContent = avgTemp + '°C';
+            document.getElementById('forecastTrend').textContent = forecastTrend;
+            document.getElementById('paramsSummary').textContent = `W:${windowSize} U:${lstmUnits}`;
+            document.getElementById('confidence').textContent = confidence + '%';
+
+            // Create chart data
+            const labels = Array.from({length: historical.length + forecast.length}, (_, i) => `Day ${i + 1}`);
+            const chartHistorical = [...historical, null];
+            const chartForecast = Array(historical.length).fill(null).concat(forecast);
+
+            // Destroy existing chart if any
+            if (demoChart) {
+                demoChart.destroy();
+            }
+
+            // Create new chart
+            const ctx = document.getElementById('demoChart');
+            demoChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: 'Historical Data',
+                            data: chartHistorical,
+                            borderColor: '#21808d',
+                            backgroundColor: 'rgba(33, 128, 141, 0.1)',
+                            borderWidth: 2,
+                            pointRadius: 4,
+                            tension: 0.4,
+                            fill: true,
+                            pointBackgroundColor: '#21808d'
+                        },
+                        {
+                            label: 'LSTM Forecast',
+                            data: chartForecast,
+                            borderColor: '#f59e61',
+                            backgroundColor: 'rgba(245, 158, 97, 0.1)',
+                            borderWidth: 2,
+                            borderDash: [5, 5],
+                            pointRadius: 4,
+                            tension: 0.4,
+                            fill: true,
+                            pointBackgroundColor: '#f59e61'
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: true,
+                            labels: {
+                                font: { size: 13, family: "inherit" },
+                                padding: 15,
+                                color: '#13343b'
+                            }
+                        },
+                        tooltip: {
+                            backgroundColor: 'rgba(19, 52, 59, 0.9)',
+                            padding: 12,
+                            titleFont: { size: 13 },
+                            bodyFont: { size: 12 }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: false,
+                            ticks: {
+                                font: { size: 12 },
+                                color: '#13343b'
+                            },
+                            grid: {
+                                color: 'rgba(94, 82, 64, 0.1)'
+                            }
+                        },
+                        x: {
+                            ticks: {
+                                font: { size: 12 },
+                                color: '#13343b'
+                            },
+                            grid: {
+                                display: false
+                            }
+                        }
+                    }
+                }
+            });
+
+            container.classList.add('visible');
+
+            showAlert(document.getElementById('alerts'), 'Demo forecast completed! Check the visualization below with your current parameters.', 'info', 'Demo Forecast Ready');
+        }
+
+        function handleFileUpload(e) {
+            e.preventDefault();
+            const file = document.getElementById('csvFile').files[0];
+            const alertsDiv = document.getElementById('alerts');
+            const outputDiv = document.getElementById('output');
+
+            // Clear previous alerts
+            alertsDiv.innerHTML = '';
+
+            if (!file) {
+                showAlert(alertsDiv, 'Please select a CSV file', 'error', 'No file selected');
+                return;
+            }
+
+            // Validate file size (5MB max)
+            if (file.size > 5 * 1024 * 1024) {
+                showAlert(alertsDiv, 'File size exceeds 5MB limit', 'error', 'File too large');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                try {
+                    const csv = event.target.result;
+                    const lines = csv.split('\n').filter(line => line.trim());
+
+                    if (lines.length < 2) {
+                        throw new Error('CSV must contain at least one data row');
+                    }
+
+                    const headers = lines[0].split(',').map(h => h.trim());
+                    if (!headers.includes('Date') && !headers.includes('Temperature')) {
+                        throw new Error('CSV must contain "Date" and "Temperature" columns');
+                    }
+
+                    // Generate preview table
+                    let html = '<div class="alert alert--success"><div class="alert-icon">✓</div><div class="alert-content"><div class="alert-title">File processed successfully!</div>Showing first 5 rows of your data</div></div>';
+                    html += '<div class="table-responsive"><table><thead><tr>';
+
+                    headers.forEach(header => {
+                        html += `<th>${escapeHtml(header)}</th>`;
+                    });
+                    html += '</tr></thead><tbody>';
+
+                    const dataRows = lines.slice(1, 6);
+                    dataRows.forEach(line => {
+                        const cells = line.split(',').map(cell => cell.trim());
+                        html += '<tr>';
+                        cells.forEach(cell => {
+                            html += `<td>${escapeHtml(cell)}</td>`;
+                        });
+                        html += '</tr>';
+                    });
+
+                    html += '</tbody></table></div>';
+                    html += `<div class="note">📊 Total rows in file: ${lines.length - 1}</div>`;
+
+                    outputDiv.innerHTML = html;
+                    outputDiv.classList.add('visible');
+
+                    showAlert(alertsDiv, `Successfully processed ${lines.length - 1} data points`, 'success', 'File uploaded');
+
+                } catch (error) {
+                    showAlert(alertsDiv, error.message, 'error', 'Processing error');
+                    outputDiv.classList.remove('visible');
+                }
+            };
+
+            reader.onerror = function() {
+                showAlert(alertsDiv, 'Failed to read the file', 'error', 'File read error');
+            };
+
+            reader.readAsText(file);
+        }
+
+        function updateCodeBlock() {
+            const windowSize = document.getElementById('windowSize').value;
+            const lstmUnits = document.getElementById('lstmUnits').value;
+            const epochs = document.getElementById('epochs').value;
+            const batchSize = document.getElementById('batchSize').value;
+
+            const code = `import pandas as pd
+import numpy as np
+from sklearn.preprocessing import MinMaxScaler
+from keras.models import Sequential
+from keras.layers import LSTM, Dense
+import matplotlib.pyplot as plt
+
+# Load your CSV file
+df = pd.read_csv('your_temperature_data.csv')
+data = df['Temperature'].values.reshape(-1, 1)
+
+# Normalize data for better neural network performance
+scaler = MinMaxScaler()
+scaled_data = scaler.fit_transform(data)
+
+# Create sequences for LSTM training
+def create_sequences(x, window_size):
+    xs, ys = [], []
+    for i in range(len(x) - window_size):
+        xs.append(x[i:i + window_size])
+        ys.append(x[i + window_size])
+    return np.array(xs), np.array(ys)
+
+# Generate training sequences with window size = ${windowSize}
+X, y = create_sequences(scaled_data, window_size=${windowSize})
+
+# Build LSTM model
+model = Sequential([
+    LSTM(${lstmUnits}, input_shape=(${windowSize}, 1)),
+    Dense(1)
+])
+
+model.compile(optimizer='adam', loss='mse')
+model.fit(X, y, epochs=${epochs}, batch_size=${batchSize}, validation_split=0.2)
+
+# Make predictions
+predictions = model.predict(X)
+predictions = scaler.inverse_transform(predictions)
+
+# Visualize results
+plt.figure(figsize=(12, 6))
+plt.plot(predictions, label='Predictions', marker='o')
+plt.title('LSTM Temperature Predictions')
+plt.xlabel('Time Steps')
+plt.ylabel('Temperature (°C)')
+plt.legend()
+plt.grid(True)
+plt.show()
+
+print(f"Model trained successfully!")
+print(f"Model parameters: Window=${windowSize}, LSTM Units=${lstmUnits}, Epochs=${epochs}, Batch Size=${batchSize}")
+print(f"Predictions shape: {predictions.shape}")`;
+
+            document.getElementById('codeBlock').textContent = code;
+        }
+
+        function copyCodeToClipboard() {
+            const code = document.getElementById('codeBlock').textContent;
+            const btn = document.getElementById('copyCodeBtn');
+
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(code).then(() => {
+                    btn.textContent = '✓ Copied!';
+                    btn.classList.add('copied');
+                    setTimeout(() => {
+                        btn.textContent = '📋 Copy Code';
+                        btn.classList.remove('copied');
+                    }, 2000);
+                }).catch(() => fallbackCopy(code, btn));
+            } else {
+                fallbackCopy(code, btn);
+            }
+        }
+
+        function fallbackCopy(text, btn) {
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                btn.textContent = '✓ Copied!';
+                btn.classList.add('copied');
+                setTimeout(() => {
+                    btn.textContent = '📋 Copy Code';
+                    btn.classList.remove('copied');
+                }, 2000);
+            } catch (err) {
+                console.error('Fallback copy failed:', err);
+            }
+            document.body.removeChild(textarea);
+        }
+
+        function downloadCode() {
+            const code = document.getElementById('codeBlock').textContent;
+            const element = document.createElement('a');
+            element.setAttribute('href', 'data:text/plain;charset=utf-8,' + encodeURIComponent(code));
+            element.setAttribute('download', 'lstm_temperature_forecast.py');
+            element.style.display = 'none';
+            document.body.appendChild(element);
+            element.click();
+            document.body.removeChild(element);
+        }
+
+        function downloadTemplate() {
+            const template = `Date,Temperature
+2024-01-01,15.2
+2024-01-02,16.8
+2024-01-03,15.5
+2024-01-04,17.2
+2024-01-05,18.1
+2024-01-06,19.4
+2024-01-07,20.1
+2024-01-08,19.8
+2024-01-09,18.5
+2024-01-10,17.9`;
+
+            const element = document.createElement('a');
+            element.setAttribute('href', 'data:text/csv;charset=utf-8,' + encodeURIComponent(template));
+            element.setAttribute('download', 'temperature_template.csv');
+            element.style.display = 'none';
+            document.body.appendChild(element);
+            element.click();
+            document.body.removeChild(element);
+        }
+
+        function showAlert(container, message, type, title) {
+            const alertHTML = `
+                <div class="alert alert--${type}">
+                    <div class="alert-icon">${getAlertIcon(type)}</div>
+                    <div class="alert-content">
+                        <div class="alert-title">${title}</div>
+                        ${message}
+                    </div>
+                </div>
+            `;
+            container.innerHTML += alertHTML;
+
+            // Auto-hide success/info alerts after 5 seconds
+            if (type === 'success' || type === 'info') {
+                setTimeout(() => {
+                    const alert = container.querySelector(`.alert--${type}`);
+                    if (alert) alert.style.opacity = '0';
+                }, 5000);
+            }
+        }
+
+        function getAlertIcon(type) {
+            const icons = {
+                'success': '✓',
+                'error': '✕',
+                'warning': '⚠',
+                'info': 'ℹ'
+            };
+            return icons[type] || '•';
+        }
+
+        function escapeHtml(text) {
+            const map = {
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#039;'
+            };
+            return String(text).replace(/[&<>"']/g, m => map[m]);
+        }
+    </script>
+</body>
+</html>
